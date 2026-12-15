@@ -59,9 +59,28 @@
     pavucontrol
     chromium
     # google-chrome
-    discord-canary
+    # Workaround for https://github.com/NixOS/nixpkgs/issues/587050
+    # ("Cannot find module 'discord_desktop_core'"): point the new host at the
+    # bundled modules. Go back to plain `discord-canary` once the issue is fixed.
+    (discord-canary.override {
+      unwrappedDiscord = discord-canary.unwrappedDiscord.overrideAttrs (old: {
+        nativeBuildInputs = old.nativeBuildInputs ++ [ jq ];
+        postInstall = (old.postInstall or "") + ''
+          for app in $out/opt/*/; do
+            jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
+              "$app/resources/build_info.json" > build_info.json
+            install -m444 build_info.json "$app/resources/build_info.json"
+          done
+        '';
+      });
+    })
     spotify
-    desmume
+    melonds
+    # Epic Games Launcher: add gnutls to the runtime env. Without it Wine/Proton has
+    # no crypto support (bcrypt fails), which breaks Riot's Live.exe bootstrapper.
+    (epic-games-launcher.override {
+      extraPkgs = p: [ p.gnutls ];
+    })
     # lutris
     dbeaver-bin
     # vscodium
